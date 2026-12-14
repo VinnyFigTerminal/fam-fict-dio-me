@@ -1,0 +1,59 @@
+Transform: AWS::Serverless-2016-10-31
+Description: FarmaVila - laboratorio de estoque
+Resources:
+  Estoque:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: sku
+          AttributeType: S
+      KeySchema:
+        - AttributeName: sku
+          KeyType: HASH
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+  Catalogo:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: app.handler
+      Runtime: python3.13
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables:
+          TABLE: !Ref Estoque
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt Estoque.Arn
+      Events:
+        Inicio:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /
+            Method: GET
+        Listar:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /produtos
+            Method: GET
+        Reservar:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /reservas/{sku}
+            Method: POST
+Outputs:
+  Endpoint:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
