@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmaVila • Higiene pessoal</title>
+<style>
+body{font:17px/1.5 system-ui;margin:auto;padding:5vw;max-width:960px;background:#eff6f2;color:#123d38}
+header,article{background:white;border-radius:24px;padding:26px}header{background:#104e46;color:white}
+h1{font-size:clamp(32px,5vw,56px);margin:18px 0;line-height:1.1}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px}
+button{background:#b8efbd;color:#103b35;border:none;border-radius:16px;padding:14px;font:bold 16px system-ui;cursor:pointer;width:100%}
+button:disabled{opacity:.5}h2{font-size:21px}strong{font-size:28px}
+</style>
+<header><b>✚ FarmaVila</b><h1>Cuidados do dia a dia</h1>Farmácia fictícia · Reserve uma unidade por vez. Nenhuma compra real.</header>
+<p role="status" id="status">Carregando estoque…</p><main></main>
+<script>
+const msg=document.querySelector('#status'), grid=document.querySelector('main');
+async function listar(aviso='Selecione um produto para retirada simulada.'){
+ const r=await fetch('/produtos');
+ if(!r.ok) throw Error();
+ const lista=await r.json();
+ grid.replaceChildren();
+ for(const p of lista){
+  const card=document.createElement('article');
+  card.innerHTML='<h2></h2><strong></strong><p></p><button>Reservar</button>';
+  card.querySelector('h2').textContent=p.nome;
+  card.querySelector('strong').textContent=(p.preco_centavos/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  card.querySelector('p').textContent=p.estoque+' em estoque';
+  const btn=card.querySelector('button');
+  btn.disabled=!p.estoque;
+  if(!p.estoque) btn.textContent='Esgotado';
+  btn.onclick=async()=>{
+   grid.querySelectorAll('button').forEach(b=>b.disabled=true);
+   try{
+    const resp=await fetch('/reservas/'+p.sku,{method:'POST'});
+    await listar(resp.ok?'Reserva confirmada · '+p.nome:resp.status===409?'Produto esgotado.':'Reserva não confirmada.');
+   }catch{msg.textContent='Falha de conexão. Recarregue para conferir o estoque.'}
+  };
+  grid.append(card);
+ }
+ msg.textContent=aviso;
+}
+listar().catch(()=>msg.textContent='Não foi possível carregar o catálogo. Atualize a página.');
+</script></html>
